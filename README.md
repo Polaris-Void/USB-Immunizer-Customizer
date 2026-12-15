@@ -26,7 +26,7 @@ This tool creates a zero-byte **file** named `Android` marked with Hidden (`+h`)
 
 | File | Type | Description |
 | :--- | :--- | :--- |
-| **`Prevent Automatic Folder Creation on USB Drive.bat`** | Batch Script | Main script that creates immunity dummy files, writes `autorun.inf`, and applies hidden/system attributes. |
+| **`USB-Immunizer-Customizer.bat`** | Batch Script | Main script that creates immunity dummy files, writes `autorun.inf`, and applies hidden/system attributes. |
 | **`.autorun.ico`** | Icon File | High-resolution custom flash drive icon applied to your USB drive. |
 
 ---
@@ -40,14 +40,14 @@ This tool creates a zero-byte **file** named `Android` marked with Hidden (`+h`)
   - `System Volume Information !` (immunity dummy file)
   - `autorun.inf` & `.autorun.ico`
   - `System Volume Information` & `.cm0013` (if already present)
-- **🔑 Self-Elevating (UAC):** Automatically requests Administrator privileges via a temporary VBScript routine if not launched with elevated rights.
+- **🔑 Self-Elevating (UAC):** Automatically requests Administrator privileges via PowerShell `Start-Process -Verb RunAs` if not launched with elevated rights.
 - **⚡ 100% Native & Portable:** Zero dependencies. Powered purely by Windows native utilities (`attrib`, `type`).
 
 ---
 
 ## 🚀 How to Use
 
-1. Copy both **`Prevent Automatic Folder Creation on USB Drive.bat`** and **`.autorun.ico`** directly into the **root directory** of your USB flash drive (e.g., `E:\`).
+1. Copy both **`USB-Immunizer-Customizer.bat`** and **`.autorun.ico`** directly into the **root directory** of your USB flash drive (e.g., `E:\`).
 2. **Double-click** the `.bat` file to execute.
 3. Click **Yes** when prompted by the User Account Control (UAC) dialog.
 4. The script will write the immunity files and apply the hidden/system flags.

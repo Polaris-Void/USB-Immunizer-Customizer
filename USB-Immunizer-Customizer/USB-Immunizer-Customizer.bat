@@ -1,24 +1,15 @@
 @echo off
-title Directory Configurator
+title USB Immunizer Customizer
 cls
 
 :: 1. Check and request Administrator privileges
 net session >nul 2>&1
-if %errorLevel% == 0 (
-    goto gotAdmin
-) else (
-    goto UACPrompt
+if %errorLevel% NEQ 0 (
+    echo [INFO] Requesting Administrator privileges...
+    powershell -NoProfile -Command "Start-Process -FilePath '%~f0' -Verb RunAs"
+    exit /b
 )
 
-:UACPrompt
-echo Requesting administrative privileges...
-echo Set UAC = CreateObject^("Shell.Application"^) > "%temp%\getadmin.vbs"
-echo UAC.ShellExecute "cmd.exe", "/c ""%~s0""", "", "runas", 1 >> "%temp%\getadmin.vbs"
-"%temp%\getadmin.vbs"
-del "%temp%\getadmin.vbs"
-exit /B
-
-:gotAdmin
 :: Ensure the working directory is set to the folder where the script is located
 cd /d "%~dp0"
 
