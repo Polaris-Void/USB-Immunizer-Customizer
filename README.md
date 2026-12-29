@@ -9,7 +9,10 @@ Phones keep recreating an `Android` folder on flash drives. This script pre-crea
 [![offline 100%](https://img.shields.io/badge/offline-100%25-0b7d72)](#privacy)
 [![zero dependencies](https://img.shields.io/badge/dependencies-0-2ea44f)](#requirements)
 [![no telemetry](https://img.shields.io/badge/telemetry-none-0b7d72)](#privacy)
+[![Persian and English](https://img.shields.io/badge/i18n-fa%20%C2%B7%20en-d4a72c)](#requirements)
 [![Apache 2.0 license](https://img.shields.io/badge/license-Apache--2.0-blue)](#license)
+
+**Direct download (V6):** [USB-Immunizer-Customizer.zip](https://github.com/Polaris-Void/USB-Immunizer-Customizer/releases/download/V6/USB-Immunizer-Customizer.zip)
 
 English | [فارسی](README.FA.md)
 
@@ -33,9 +36,12 @@ USB drive):
 Each step is checked and reported (`[ OK ]` / `[FAIL]`); the final message
 only claims success if every core step succeeded. Re-running it is safe:
 it first clears the attributes of its own files so they can be refreshed.
-A non-empty existing `Android` file, or an `autorun.inf` this script did
-not write, is never silently overwritten — you are asked first and a
-`.bak` backup copy is kept. (Older versions also created a file named
+A non-empty existing `Android` file, or an `autorun.inf` that is not
+exactly the three lines this script writes, is never silently
+overwritten — all questions are asked before anything changes, and a
+`.bak` backup copy is kept. Symlinks/junctions named `Android` or
+`autorun.inf` are refused outright, so a write never goes through a
+link to its target. (Older versions also created a file named
 `System Volume Information !`; it blocked nothing, so it is no longer
 created — delete it manually if an older run left one behind.)
 
@@ -44,8 +50,9 @@ created — delete it manually if an older run left one behind.)
 > folder it lives in — run it in the wrong place and you immunize that
 > folder instead. The script warns and asks before continuing if it is
 > not at a drive root, if the drive does not look removable, or if
-> `.autorun.ico` is missing next to it. It requests administrator rights
-> (UAC) at startup; cancelling the prompt means no changes.
+> `.autorun.ico` is missing next to it, and always asks for a final
+> confirmation before changing anything. No administrator rights are
+> requested — writing to your own removable drive does not need them.
 > Note it does **not** delete or hide an existing real `Android` folder:
 > it stops with an error instead. Delete that folder yourself first,
 > then run the script so the placeholder file can take its name.
@@ -55,18 +62,18 @@ created — delete it manually if an older run left one behind.)
 - Blocks re-creation of the `Android` junk folder on the drive
 - Custom drive icon (`.autorun.ico`, included) and label via `autorun.inf`
 - Everything it creates is Hidden + System — invisible in daily use
-- Honest per-step `[ OK ]` / `[FAIL]` reporting; warnings with a
-  confirmation prompt if run away from a removable drive root or without
-  `.autorun.ico` next to it
+- Honest per-step `[ OK ]` / `[FAIL]` reporting (optional hiding failures
+  are `[WARN]`, never silent); warnings if run away from a removable
+  drive root or without `.autorun.ico`, and a final confirmation always
 - Never silently overwrites a non-empty `Android` file or a foreign
   `autorun.inf` — confirmation plus a `.bak` backup first
 - Idempotent: safe to re-run after formatting or icon changes
-- Self-elevating; pure batch, no dependencies, fully offline
+- No administrator rights requested; pure batch, no dependencies, fully offline
 
 <a name="requirements"></a>
 ## Requirements
 
-Windows 10/11 and administrator rights (the script asks via UAC).
+Windows 10/11, standard user rights (no elevation is requested).
 Keep `.autorun.ico` next to the script — the icon path in `autorun.inf`
 is relative to the drive root.
 
@@ -75,7 +82,7 @@ is relative to the drive root.
 1. Copy `USB-Immunizer-Customizer.bat` **and** `.autorun.ico` to the root
    of the USB drive.
 2. Delete any existing real `Android` folder on the drive.
-3. Double-click the script and approve the UAC prompt.
+3. Double-click the script, read any warnings, and confirm with `Y`.
 4. Eject and re-insert the drive: it appears with the custom icon and the
    label “Files”, and the `Android` folder stays gone. (`System Volume
    Information` may still appear — Windows owns that folder; the script
@@ -107,8 +114,12 @@ by name collision and brands the drive. It does not scan or remove
 malware, and it does not block the real `System Volume Information`
 folder — Windows creates that one itself.
 
-**Why administrator rights?** Setting System attributes on drive-root
-items can require elevation; the script asks once via UAC.
+**Why no administrator rights?** Writing to the root of your own
+removable drive and setting attributes on your own files does not need
+elevation, so the script never asks for it (older versions did, which
+blocked locked-down machines for no reason). If a step ever fails for
+permission reasons it is reported as `[FAIL]`; only then consider
+running it as administrator yourself.
 
 **Can I change the label or icon?** Yes — edit `label =` in the script
 (or in `autorun.inf` afterwards) and replace `.autorun.ico` with your own.
