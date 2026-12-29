@@ -4,7 +4,7 @@
 
 **Stop junk folders from reappearing on your USB drive — and give the drive its own icon and label.**
 
-Phones and Windows keep recreating `Android` and `System Volume Information` folders on flash drives. This script pre-creates those names as hidden, system-attributed **files**, so the folders can no longer be created — and writes an `autorun.inf` that brands the drive with a custom icon and the label “Files”.
+Phones keep recreating an `Android` folder on flash drives. This script pre-creates that name as a hidden, system-attributed **file**, so the folder can no longer be created — and writes an `autorun.inf` that brands the drive with a custom icon and the label “Files”. It does **not** block the real `System Volume Information` folder: Windows creates that folder itself, and the script only hides it if it is already there.
 
 [![offline 100%](https://img.shields.io/badge/offline-100%25-0b7d72)](#privacy)
 [![zero dependencies](https://img.shields.io/badge/dependencies-0-2ea44f)](#requirements)
@@ -24,28 +24,42 @@ A folder cannot be created where a file with the same name already exists.
 The script exploits that, in the folder it is run from (the root of your
 USB drive):
 
-1. Creates empty **files** named `Android` and `System Volume Information !`
+1. Creates an empty **file** named `Android`
 2. Writes `autorun.inf` pointing at `.autorun.ico` with the label `Files`
-3. Marks all of them **Hidden + System** (`attrib +h +s`), so they stay
+3. Marks both **Hidden + System** (`attrib +h +s`), so they stay
    invisible in normal Explorer use — and hides `System Volume Information`,
    `.autorun.ico` / `autorun.ico` and `.cm0013` too, if present
 
-Re-running it is safe: it first clears the attributes of its own files so
-they can be refreshed.
+Each step is checked and reported (`[ OK ]` / `[FAIL]`); the final message
+only claims success if every core step succeeded. Re-running it is safe:
+it first clears the attributes of its own files so they can be refreshed.
+A non-empty existing `Android` file, or an `autorun.inf` this script did
+not write, is never silently overwritten — you are asked first and a
+`.bak` backup copy is kept. (Older versions also created a file named
+`System Volume Information !`; it blocked nothing, so it is no longer
+created — delete it manually if an older run left one behind.)
 
 > ⚠️ **Run it from the root of the USB drive** (copy the
 > `USB-Immunizer-Customizer` folder contents there first). It acts on the
 > folder it lives in — run it in the wrong place and you immunize that
-> folder instead. It requests administrator rights (UAC) at startup.
-> Note it does **not** delete an existing real `Android` folder: delete
-> that folder yourself first, then run the script so the placeholder file
-> can take its name.
+> folder instead. The script warns and asks before continuing if it is
+> not at a drive root, if the drive does not look removable, or if
+> `.autorun.ico` is missing next to it. It requests administrator rights
+> (UAC) at startup; cancelling the prompt means no changes.
+> Note it does **not** delete or hide an existing real `Android` folder:
+> it stops with an error instead. Delete that folder yourself first,
+> then run the script so the placeholder file can take its name.
 
 ## Features
 
 - Blocks re-creation of the `Android` junk folder on the drive
 - Custom drive icon (`.autorun.ico`, included) and label via `autorun.inf`
 - Everything it creates is Hidden + System — invisible in daily use
+- Honest per-step `[ OK ]` / `[FAIL]` reporting; warnings with a
+  confirmation prompt if run away from a removable drive root or without
+  `.autorun.ico` next to it
+- Never silently overwrites a non-empty `Android` file or a foreign
+  `autorun.inf` — confirmation plus a `.bak` backup first
 - Idempotent: safe to re-run after formatting or icon changes
 - Self-elevating; pure batch, no dependencies, fully offline
 
@@ -63,7 +77,9 @@ is relative to the drive root.
 2. Delete any existing real `Android` folder on the drive.
 3. Double-click the script and approve the UAC prompt.
 4. Eject and re-insert the drive: it appears with the custom icon and the
-   label “Files”, and the junk folders stay gone.
+   label “Files”, and the `Android` folder stays gone. (`System Volume
+   Information` may still appear — Windows owns that folder; the script
+   only hides it when present.)
 
 ## Exactly what changes
 
@@ -71,23 +87,25 @@ is relative to the drive root.
 <thead><tr><th align="left">Item</th><th align="left">Effect</th></tr></thead>
 <tbody>
 <tr><td align="left"><code>Android</code></td><td align="left">Created as an empty Hidden+System <strong>file</strong> (blocks the folder)</td></tr>
-<tr><td align="left"><code>System Volume Information !</code></td><td align="left">Created as an empty Hidden+System file</td></tr>
-<tr><td align="left"><code>autorun.inf</code></td><td align="left">Written/overwritten: icon <code>.autorun.ico</code>, label <code>Files</code>; then Hidden+System</td></tr>
+<tr><td align="left"><code>autorun.inf</code></td><td align="left">Written: icon <code>.autorun.ico</code>, label <code>Files</code>; then Hidden+System. A foreign existing <code>autorun.inf</code> is only overwritten after confirmation, with a <code>.bak</code> backup</td></tr>
 <tr><td align="left"><code>System Volume Information</code>, icon files, <code>.cm0013</code></td><td align="left">Hidden+System attributes applied if present</td></tr>
 <tr><td align="left">Your other files</td><td align="left">Untouched — nothing is deleted</td></tr>
 </tbody></table>
 
 ## Undo
 
-Show hidden + protected system files in Explorer, then delete `Android`,
-`System Volume Information !` and `autorun.inf` from the drive root
-(clear their attributes first with `attrib -h -s` if Windows refuses).
-The drive returns to normal; the junk folders may come back.
+Show hidden + protected system files in Explorer, then delete `Android`
+and `autorun.inf` from the drive root (clear their attributes first with
+`attrib -h -s` if Windows refuses). Delete any leftover
+`System Volume Information !` file or `.bak` backups from older runs too.
+The drive returns to normal; the `Android` folder may come back.
 
 ## FAQ
 
-**Is this an antivirus?** No. It only blocks folder re-creation by name
-collision and brands the drive. It does not scan or remove malware.
+**Is this an antivirus?** No. It only blocks `Android` folder re-creation
+by name collision and brands the drive. It does not scan or remove
+malware, and it does not block the real `System Volume Information`
+folder — Windows creates that one itself.
 
 **Why administrator rights?** Setting System attributes on drive-root
 items can require elevation; the script asks once via UAC.
@@ -99,7 +117,8 @@ items can require elevation; the script asks once via UAC.
 ## Privacy
 
 Fully offline. No network requests, no telemetry; it only writes the
-three small files listed above, on the drive you run it on.
+two small files listed above (plus a `.bak` backup if you confirm
+overwriting an existing file), on the drive you run it on.
 
 ## License
 
