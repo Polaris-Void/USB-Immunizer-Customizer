@@ -16,6 +16,10 @@ cls
 :: no longer created. Delete it manually if an older run left one behind.
 :: No administrator rights are requested: writing to your own removable
 :: drive root and setting attributes on your own files does not need them.
+:: Built-in PowerShell is used only to detect the drive type, to tell a
+:: symlink/junction/hardlink (including a broken symlink, which a plain
+:: "if exist" cannot see) from a real file, and to compare autorun.inf
+:: line by line. Nothing is downloaded and nothing leaves the machine.
 :: If a step fails for permission reasons it is reported as [FAIL]; only
 :: then consider running as administrator yourself.
 :: ============================================================================
@@ -107,11 +111,35 @@ if errorlevel 2 goto :Cancelled
 set "NEED_BAK_AUTORUN=1"
 :AutorunChecked
 
-:: 5. Final confirmation, always (even with no warnings above).
+:: 4b. Optional items are only hidden when they are real files/folders.
+::     A symlink/junction/hardlink among them is skipped (attrib would
+::     change its target), and the skip is named in the confirmation.
+set "SKIP_SVI=0"
+set "SKIP_AUTORUN_ICO=0"
+set "SKIP_DOT_AUTORUN_ICO=0"
+set "SKIP_CM0013=0"
+call :IsLink "System Volume Information"
+if not errorlevel 1 set "SKIP_SVI=1"
+call :IsLink "autorun.ico"
+if not errorlevel 1 set "SKIP_AUTORUN_ICO=1"
+call :IsLink ".autorun.ico"
+if not errorlevel 1 set "SKIP_DOT_AUTORUN_ICO=1"
+call :IsLink ".cm0013"
+if not errorlevel 1 set "SKIP_CM0013=1"
+
+:: 5. Final confirmation, always (even with no warnings above). It
+::    names every item that will change, including the optional ones.
 echo.
-echo This will create/replace "Android" (empty, Hidden+System) and
-echo "autorun.inf" (icon .autorun.ico, label Files, Hidden+System) here,
-echo and set Hidden+System on ".autorun.ico" if present.
+echo This will, in this folder:
+echo   - create/replace "Android" (empty file, Hidden+System)
+echo   - write "autorun.inf" (icon .autorun.ico, label Files, Hidden+System)
+echo   - set Hidden+System on each of these if present here:
+echo       "System Volume Information", "autorun.ico", ".autorun.ico",
+echo       ".cm0013"
+if "%SKIP_SVI%"=="1" echo   - SKIP "System Volume Information": it is a link, left untouched
+if "%SKIP_AUTORUN_ICO%"=="1" echo   - SKIP "autorun.ico": it is a link, left untouched
+if "%SKIP_DOT_AUTORUN_ICO%"=="1" echo   - SKIP ".autorun.ico": it is a link, left untouched
+if "%SKIP_CM0013%"=="1" echo   - SKIP ".cm0013": it is a link, left untouched
 choice /c YN /n /m "Continue? [Y/N]: "
 if not errorlevel 1 goto :Cancelled
 if errorlevel 2 goto :Cancelled
@@ -172,19 +200,19 @@ if errorlevel 1 (
 
 :: Optional: hide these too if present. Failures here are warnings,
 :: reported as such, not silent and not core failures.
-if exist "System Volume Information" (
+if "%SKIP_SVI%"=="0" if exist "System Volume Information" (
     attrib +h +s "System Volume Information" >nul 2>&1
     if errorlevel 1 echo [WARN] Could not set Hidden+System on "System Volume Information".
 )
-if exist "autorun.ico" (
+if "%SKIP_AUTORUN_ICO%"=="0" if exist "autorun.ico" (
     attrib +h +s "autorun.ico" >nul 2>&1
     if errorlevel 1 echo [WARN] Could not set Hidden+System on "autorun.ico".
 )
-if exist ".autorun.ico" (
+if "%SKIP_DOT_AUTORUN_ICO%"=="0" if exist ".autorun.ico" (
     attrib +h +s ".autorun.ico" >nul 2>&1
     if errorlevel 1 echo [WARN] Could not set Hidden+System on ".autorun.ico".
 )
-if exist ".cm0013" (
+if "%SKIP_CM0013%"=="0" if exist ".cm0013" (
     rem Pre-existing marker file left by other tools; never created here,
     rem only hidden if already present.
     attrib +h +s ".cm0013" >nul 2>&1
@@ -224,36 +252,54 @@ pause
 exit /b 1
 
 :: ============================================================================
-:: :CheckNotLink  [file name]
-:: Returns errorlevel 1 (with a message) if the item is a reparse point
-:: (symlink/junction), so writes never go through a link to its target.
+:: :IsLink  [file name]
+:: Returns errorlevel 0 if the item is a symlink, junction or hardlink
+:: (including a BROKEN symlink, which "if exist" reports as missing, so
+:: writing would silently create/truncate the link target elsewhere),
+:: and errorlevel 1 if it is a real file/folder or does not exist.
+:: PowerShell Get-Item -Force sees the link itself without following it.
+:: If PowerShell gives no answer, fall back to the batch attribute flag
+:: (which cannot see a broken symlink - the safe direction for the two
+:: core files is still refusal only when a link is proven, so this
+:: fallback is documented rather than silently trusted).
 :: ============================================================================
-:CheckNotLink
-if not exist "%~1" exit /b 0
+:IsLink
+set "CHK_NAME=%~1"
+set "CHK_RESULT="
+for /f "delims=" %%R in ('powershell -NoProfile -Command "try { $i=Get-Item -LiteralPath $env:CHK_NAME -Force -ErrorAction Stop; if(($i.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0 -or $i.LinkType){ 'LINK' } else { 'REAL' } } catch [System.Management.Automation.ItemNotFoundException] { 'ABSENT' } catch { 'ERROR' }" 2^>nul') do set "CHK_RESULT=%%R"
+if "%CHK_RESULT%"=="LINK" exit /b 0
+if "%CHK_RESULT%"=="REAL" exit /b 1
+if "%CHK_RESULT%"=="ABSENT" exit /b 1
+if not exist "%~1" exit /b 1
 set "ATTR="
 for %%F in ("%~1") do set "ATTR=%%~aF"
-if "%ATTR%"=="%ATTR:l=%" exit /b 0
-echo [ERROR] "%~1" is a symlink/junction. This script will not write
-echo         through a link. Remove the link yourself first, then retry.
+if "%ATTR%"=="%ATTR:l=%" exit /b 1
+exit /b 0
+
+:: ============================================================================
+:: :CheckNotLink  [file name]
+:: Returns errorlevel 1 (with a message) if the item is a link, so
+:: writes never go through a link to its target.
+:: ============================================================================
+:CheckNotLink
+call :IsLink "%~1"
+if errorlevel 1 exit /b 0
+echo [ERROR] "%~1" is a symlink/junction/hardlink. This script will not
+echo         write through a link. Remove the link yourself first, then retry.
 exit /b 1
 
 :: ============================================================================
 :: :IsOwnAutorun
 :: Returns errorlevel 0 only if autorun.inf is EXACTLY the three lines
-:: this script writes (any extra line makes it a foreign file).
+:: this script writes, in this order, with no extra or blank lines
+:: (Get-Content counts blank lines, unlike for /f). Any difference -
+:: including a label you edited by hand - makes it a foreign file,
+:: which is then only overwritten after confirmation with a backup.
 :: ============================================================================
 :IsOwnAutorun
 if not exist "autorun.inf" exit /b 1
-set "LINES=0"
-for /f "eol=* delims=" %%L in (autorun.inf) do set /a LINES+=1
-if not "%LINES%"=="3" exit /b 1
-findstr /x /i /c:"[autorun]" "autorun.inf" >nul 2>&1
-if errorlevel 1 exit /b 1
-findstr /x /i /c:"icon  = .autorun.ico" "autorun.inf" >nul 2>&1
-if errorlevel 1 exit /b 1
-findstr /x /i /c:"label = Files" "autorun.inf" >nul 2>&1
-if errorlevel 1 exit /b 1
-exit /b 0
+powershell -NoProfile -Command "try { $l=@(Get-Content -LiteralPath 'autorun.inf' -ErrorAction Stop); if($l.Count -eq 3 -and $l[0] -eq '[autorun]' -and $l[1] -eq 'icon  = .autorun.ico' -and $l[2] -eq 'label = Files'){ exit 0 }; exit 1 } catch { exit 1 }"
+exit /b %ERRORLEVEL%
 
 :: ============================================================================
 :: :MakeBackup  [file name]
@@ -264,7 +310,12 @@ exit /b 0
 set "BAK=%~1.bak"
 set /a BAKN=0
 :MakeBackupFind
+rem A backup name that is a (possibly broken) link would send the copy
+rem to the link target; skip such names like taken ones.
+call :IsLink "%BAK%"
+if not errorlevel 1 goto :MakeBackupNext
 if not exist "%BAK%" goto :MakeBackupCopy
+:MakeBackupNext
 set /a BAKN+=1
 set "BAK=%~1.bak%BAKN%"
 goto :MakeBackupFind

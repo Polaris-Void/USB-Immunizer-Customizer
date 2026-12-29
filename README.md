@@ -39,9 +39,10 @@ it first clears the attributes of its own files so they can be refreshed.
 A non-empty existing `Android` file, or an `autorun.inf` that is not
 exactly the three lines this script writes, is never silently
 overwritten — all questions are asked before anything changes, and a
-`.bak` backup copy is kept. Symlinks/junctions named `Android` or
-`autorun.inf` are refused outright, so a write never goes through a
-link to its target. (Older versions also created a file named
+`.bak` backup copy is kept. Symlinks/junctions/hardlinks named `Android`
+or `autorun.inf` — including broken symlinks — are refused outright, so
+a write never goes through a link to its target; the optional items
+below are likewise skipped, never followed, when they are links. (Older versions also created a file named
 `System Volume Information !`; it blocked nothing, so it is no longer
 created — delete it manually if an older run left one behind.)
 
@@ -68,12 +69,13 @@ created — delete it manually if an older run left one behind.)
 - Never silently overwrites a non-empty `Android` file or a foreign
   `autorun.inf` — confirmation plus a `.bak` backup first
 - Idempotent: safe to re-run after formatting or icon changes
-- No administrator rights requested; pure batch, no dependencies, fully offline
+- No administrator rights requested; batch plus built-in PowerShell only to detect the drive type and links and to compare `autorun.inf` exactly; fully offline, nothing to install
+- The final confirmation names every item that will change, including the optional `System Volume Information`, `autorun.ico`, `.autorun.ico` and `.cm0013`
 
 <a name="requirements"></a>
 ## Requirements
 
-Windows 10/11, standard user rights (no elevation is requested).
+Windows 10/11 with PowerShell (built in), standard user rights (no elevation is requested).
 Keep `.autorun.ico` next to the script — the icon path in `autorun.inf`
 is relative to the drive root.
 
@@ -103,7 +105,10 @@ is relative to the drive root.
 
 Show hidden + protected system files in Explorer, then delete `Android`
 and `autorun.inf` from the drive root (clear their attributes first with
-`attrib -h -s` if Windows refuses). Delete any leftover
+`attrib -h -s` if Windows refuses). To un-hide the optional items again,
+clear their attributes the same way: `attrib -h -s` on
+`System Volume Information`, `autorun.ico`, `.autorun.ico` and `.cm0013`
+(whichever are present). Delete any leftover
 `System Volume Information !` file or `.bak` backups from older runs too.
 The drive returns to normal; the `Android` folder may come back.
 
@@ -122,7 +127,10 @@ permission reasons it is reported as `[FAIL]`; only then consider
 running it as administrator yourself.
 
 **Can I change the label or icon?** Yes — edit `label =` in the script
-(or in `autorun.inf` afterwards) and replace `.autorun.ico` with your own.
+and replace `.autorun.ico` with your own. Editing the label only in
+`autorun.inf` works until the next run: the file then no longer matches
+what the script writes, so it is treated as foreign — you are asked
+first, a `.bak` backup is kept, and the label returns to the script's.
 
 <a name="privacy"></a>
 ## Privacy
