@@ -40,7 +40,9 @@ A non-empty existing `Android` file, or an `autorun.inf` that is not
 exactly the three lines this script writes, is never silently
 overwritten — all questions are asked before anything changes, and a
 `.bak` backup copy is kept. Symlinks/junctions/hardlinks named `Android`
-or `autorun.inf` — including broken symlinks — are refused outright, so
+or `autorun.inf` — including broken symlinks, when PowerShell is
+available to detect them (if PowerShell is blocked or missing, the
+batch fallback cannot see a broken symlink) — are refused outright, so
 a write never goes through a link to its target; the optional items
 below are likewise skipped, never followed, when they are links. (Older versions also created a file named
 `System Volume Information !`; it blocked nothing, so it is no longer
@@ -54,7 +56,7 @@ created — delete it manually if an older run left one behind.)
 > `.autorun.ico` is missing next to it, and always asks for a final
 > confirmation before changing anything. No administrator rights are
 > requested — writing to your own removable drive does not need them.
-> Note it does **not** delete or hide an existing real `Android` folder:
+> A folder named `autorun.inf` or `.autorun.ico` is likewise refused up front instead of failing late or claiming success without an icon. Note it does **not** delete or hide an existing real `Android` folder:
 > it stops with an error instead. Delete that folder yourself first,
 > then run the script so the placeholder file can take its name.
 
@@ -70,6 +72,7 @@ created — delete it manually if an older run left one behind.)
   `autorun.inf` — confirmation plus a `.bak` backup first
 - Idempotent: safe to re-run after formatting or icon changes
 - No administrator rights requested; batch plus built-in PowerShell only to detect the drive type and links and to compare `autorun.inf` exactly; fully offline, nothing to install
+- Exit codes: `0` success, `1` error/refusal or a failed core step (including a failed backup), `2` cancelled (no changes made)
 - The final confirmation names every item that will change, including the optional `System Volume Information`, `autorun.ico`, `.autorun.ico` and `.cm0013`
 
 <a name="requirements"></a>
