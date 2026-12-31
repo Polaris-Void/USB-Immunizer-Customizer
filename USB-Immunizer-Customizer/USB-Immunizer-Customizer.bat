@@ -60,13 +60,33 @@ if not exist ".autorun.ico" (
 )
 if "%WARN%"=="1" echo.
 
-:: 3. Refuse to touch an existing real "Android" FOLDER, and refuse
-::    symlinks/junctions named Android or autorun.inf (writing through a
-::    link would modify its target somewhere else).
+:: 3. Refuse to touch an existing real "Android" FOLDER, a FOLDER named
+::    autorun.inf or .autorun.ico, and symlinks/junctions named Android
+::    or autorun.inf (writing through a link would modify its target
+::    somewhere else).
 if exist "Android\" (
     echo [ERROR] A real "Android" folder already exists here.
     echo         This script will not delete or hide it. Delete or rename
     echo         that folder yourself first, then run this script again.
+    echo.
+    popd
+    pause
+    exit /b 1
+)
+if exist "autorun.inf\" (
+    echo [ERROR] A folder named "autorun.inf" already exists here.
+    echo         This script will not delete or overwrite it. Delete or
+    echo         rename that folder yourself first, then run this script again.
+    echo.
+    popd
+    pause
+    exit /b 1
+)
+if exist ".autorun.ico\" (
+    echo [ERROR] A folder named ".autorun.ico" already exists here, so the
+    echo         drive icon cannot be that file. Delete or rename that
+    echo         folder yourself first, put the real .autorun.ico file here,
+    echo         then run this script again.
     echo.
     popd
     pause
@@ -231,7 +251,7 @@ echo.
 
 :: 10. Wait for 5 seconds or a keypress, then exit
 echo Closing in 5 seconds (or press any key)...
-timeout /t 5
+timeout /t 5 2>nul
 popd
 if "%FAIL%"=="0" exit /b 0
 exit /b 1
